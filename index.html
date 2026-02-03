@@ -1,0 +1,1802 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>股票交易游戏 VPhone - 借贷版 by SumRust</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.3.1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-financial@0.2.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 100%;
+            height: 100vh;
+            background: #1e293b;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1e40af 0%, #7c3aed 100%);
+            color: white;
+            padding: 12px 10px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header h1 {
+            font-size: 1.1em;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        /* 手机优化：信息卡改为2列，单行显示 */
+        .game-info {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        .info-card {
+            background: rgba(255,255,255,0.1);
+            padding: 8px 10px;
+            border-radius: 4px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .info-label {
+            font-size: 0.75em;
+            opacity: 0.9;
+        }
+
+        .info-value {
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+
+        .info-value.positive { color: #10b981; }
+        .info-value.negative { color: #ef4444; }
+
+        /* 顶部控制按钮行 - 手机优化 */
+        .top-controls {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+            align-items: center;
+        }
+
+        .top-controls .btn-control {
+            flex: 0 0 15%;
+            padding: 0;
+            margin: 0;
+            font-size: 0.9em;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            height: 40px;
+            touch-action: manipulation;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            align-self: center;
+        }
+
+        .top-controls .speed-control {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 4px 8px;
+            background: rgba(59, 130, 246, 0.1);
+            border-radius: 6px;
+        }
+
+        .top-controls .speed-label {
+            font-size: 0.75em;
+            color: #94a3b8;
+            text-align: center;
+        }
+
+        .top-controls .speed-slider {
+            width: 100%;
+            height: 20px;
+        }
+
+        /* 手机优化：单列布局 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 8px;
+            background: #0f172a;
+            gap: 8px;
+            overflow-y: auto;
+        }
+
+        .section {
+            background: #1e293b;
+            border-radius: 8px;
+            padding: 10px;
+            color: white;
+        }
+
+        .section h2 {
+            color: #60a5fa;
+            margin-bottom: 8px;
+            font-size: 1em;
+        }
+
+        /* 图表区域 - 手机优化 */
+        .chart-section {
+            min-height: 320px;
+            margin-left: -55px;
+            margin-right: -50px;
+            padding-left: 4px;
+            padding-right: 4px;
+            position: sticky;
+            top: 0;
+            z-index: 90;
+            background: #1e293b;
+        }
+
+        .chart-container {
+            height: 280px;
+            position: relative;
+            padding-right: 8px;
+        }
+
+        /* 控制按钮 - 手机优化：更大更易点击 */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 0;
+        }
+
+        .controls .btn-control {
+            padding: 12px 20px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            min-height: 44px;
+            touch-action: manipulation;
+        }
+
+        .btn-start { background: #10b981; color: white; }
+        .btn-start:active { background: #059669; }
+        .btn-pause { background: #f59e0b; color: white; }
+        .btn-pause:active { background: #d97706; }
+        .btn-reset { background: #ef4444; color: white; }
+        .btn-reset:active { background: #dc2626; }
+
+        /* 速度控制 - 手机优化 */
+        .speed-control {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 8px 12px;
+            background: rgba(59, 130, 246, 0.1);
+            border-radius: 6px;
+            width: 100%;
+        }
+
+        .speed-label {
+            font-size: 0.85em;
+            color: #94a3b8;
+            font-weight: bold;
+        }
+
+        .speed-slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #334155;
+            outline: none;
+            -webkit-appearance: none;
+            cursor: pointer;
+        }
+
+        .speed-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #10b981;
+            cursor: pointer;
+        }
+
+        .speed-slider::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #10b981;
+            cursor: pointer;
+            border: none;
+        }
+
+        /* 股票卡片 - 手机优化 */
+        .stock-card {
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 8px;
+            border: 2px solid #334155;
+        }
+
+        .stock-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .stock-symbol {
+            font-weight: bold;
+            font-size: 1.3em;
+            color: #60a5fa;
+        }
+
+        .stock-price {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: white;
+            margin: 6px 0;
+            text-align: center;
+        }
+
+        .stock-change {
+            font-size: 0.9em;
+            padding: 4px 8px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        .stock-change.up { background: #10b981; color: white; }
+        .stock-change.down { background: #ef4444; color: white; }
+        .stock-change.neutral { background: #6b7280; color: white; }
+
+        /* 交易按钮 - 手机优化：更大更易点击 */
+        .quick-actions {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .action-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .action-label {
+            font-size: 0.85em;
+            color: #94a3b8;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 6px;
+        }
+
+        .btn {
+            padding: 14px 10px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.2s;
+            flex: 1;
+            min-height: 48px;
+            touch-action: manipulation;
+        }
+
+        .btn-buy { background: #10b981; color: white; }
+        .btn-buy:active { background: #059669; }
+        .btn-buy:disabled { background: #6b7280; cursor: not-allowed; opacity: 0.5; }
+
+        .btn-sell { background: #ef4444; color: white; }
+        .btn-sell:active { background: #dc2626; }
+        .btn-sell:disabled { background: #6b7280; cursor: not-allowed; opacity: 0.5; }
+
+        /* 杠杆滑块 - 手机优化：更大的触摸区域 */
+        .leverage-slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #334155;
+            outline: none;
+            -webkit-appearance: none;
+            cursor: pointer;
+        }
+
+        .leverage-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+        }
+
+        .leverage-slider::-moz-range-thumb {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            border: none;
+        }
+
+        /* 借贷面板 - 手机优化 */
+        .lending-panel {
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 6px;
+            border: 2px solid #334155;
+        }
+
+        .lending-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .lending-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .lending-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .lending-label {
+            font-size: 0.85em;
+            color: #94a3b8;
+            font-weight: bold;
+        }
+
+        .lending-value {
+            font-size: 0.95em;
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .lending-input {
+            width: 100%;
+            padding: 12px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            color: white;
+            font-size: 1em;
+            min-height: 44px;
+        }
+
+        .lending-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+
+        .btn-lending {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.2s;
+            min-height: 48px;
+            touch-action: manipulation;
+        }
+
+        .btn-borrow {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-borrow:active {
+            background: #2563eb;
+        }
+
+        .btn-borrow:disabled {
+            background: #6b7280;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .btn-repay {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-repay:active {
+            background: #059669;
+        }
+
+        .btn-repay:disabled {
+            background: #6b7280;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .btn-repay-all {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .btn-repay-all:active {
+            background: #d97706;
+        }
+
+        .btn-repay-all:disabled {
+            background: #6b7280;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .lending-note {
+            font-size: 0.8em;
+            color: #f59e0b;
+            text-align: center;
+            padding: 6px;
+            background: rgba(245, 158, 11, 0.1);
+            border-radius: 4px;
+            margin-top: 5px;
+        }
+
+        /* 投资组合 - 手机优化 */
+        .portfolio-stats {
+            background: #0f172a;
+            padding: 8px;
+            border-radius: 6px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid #334155;
+        }
+
+        .stat-row:last-child {
+            border-bottom: none;
+        }
+
+        .stat-label {
+            color: #94a3b8;
+            font-size: 0.85em;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            color: white;
+            font-size: 0.9em;
+        }
+
+        .stat-value.positive { color: #10b981; }
+        .stat-value.negative { color: #ef4444; }
+
+        /* 消息日志 - 手机优化 */
+        .message-log {
+            max-height: 120px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 6px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .message-item {
+            padding: 6px 8px;
+            margin-bottom: 4px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            line-height: 1.3;
+        }
+
+        .message-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .message-item.success {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+            border-left: 3px solid #10b981;
+        }
+
+        .message-item.error {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+            border-left: 3px solid #ef4444;
+        }
+
+        .message-item.info {
+            background: rgba(59, 130, 246, 0.2);
+            color: #60a5fa;
+            border-left: 3px solid #60a5fa;
+        }
+
+        /* 滚动条优化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎮 股票交易游戏 V5 - 借贷版 by SumRust</h1>
+            <div class="game-info">
+                <div class="info-card">
+                    <div class="info-label">现金</div>
+                    <div class="info-value">$<span id="cashDisplay">10000</span></div>
+                </div>
+                <div class="info-card">
+                    <div class="info-label">现金+股票</div>
+                    <div class="info-value">$<span id="totalValue">10000</span></div>
+                </div>
+                <div class="info-card">
+                    <div class="info-label">收益率</div>
+                    <div class="info-value" id="profitDisplay">0.00%</div>
+                </div>
+                <div class="info-card">
+                    <div class="info-label">持仓收益</div>
+                    <div class="info-value" id="positionProfitDisplay">--</div>
+                </div>
+            </div>
+
+            <!-- 控制按钮行 -->
+            <div class="top-controls">
+                <button class="btn-control btn-start" id="startBtn" onclick="startGame()">开始</button>
+                <button class="btn-control btn-pause" id="pauseBtn" onclick="pauseGame()" style="display:none;">暂停</button>
+                <button class="btn-control btn-reset" onclick="resetGame()">重置</button>
+                <div class="speed-control">
+                    <label class="speed-label">时间流速 <span id="speedValue">100</span>%</label>
+                    <input type="range" id="speedSlider" min="10" max="200" value="100" step="10" class="speed-slider" oninput="updateSpeed(this.value)">
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="section chart-section">
+                <h2>📊📊K线图（实时更新）</h2>
+                <div class="chart-container">
+                    <canvas id="priceChart"></canvas>
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>📈 交易面板</h2>
+                <div id="stockCard" class="stock-card"></div>
+
+                <h2 style="margin-top: 15px;">💰 借贷面板</h2>
+                <div class="lending-panel">
+                    <div class="lending-row">
+                        <div class="lending-info">
+                            <span class="lending-label">当前欠款:</span>
+                            <span class="lending-value" id="currentDebt">$0</span>
+                        </div>
+                        <div class="lending-info">
+                            <span class="lending-label">距离还款:</span>
+                            <span class="lending-value" id="repaymentDate">--</span>
+                        </div>
+                    </div>
+                    <div class="lending-row">
+                        <input type="number" id="borrowInput" class="lending-input" placeholder="借款金额" min="0" step="100">
+                        <button class="btn-lending btn-borrow" onclick="borrowMoney()">确定借款</button>
+                    </div>
+                    <div class="lending-row">
+                        <input type="number" id="repayInput" class="lending-input" placeholder="还款金额" min="0" step="100">
+                        <button id="repayBtn" class="btn-lending btn-repay" onclick="repayMoney()">确定还款</button>
+                    </div>
+                    <div class="lending-row">
+                        <button id="autoRepayBtn" class="btn-lending btn-repay-all" onclick="autoRepayAll()">自动还清</button>
+                    </div>
+                    <div class="lending-note">
+                        ⚠️ 30天后还款，日利率4%
+                    </div>
+                </div>
+
+                <h2 style="margin-top: 15px;">💼 投资组合</h2>
+                <div class="portfolio-stats">
+                    <div class="stat-row">
+                        <span class="stat-label">现金</span>
+                        <span class="stat-value" id="cash">$10000</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">持仓</span>
+                        <span class="stat-value" id="holdings">0 股</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">持仓价值</span>
+                        <span class="stat-value" id="holdingsValue">$0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">总资产</span>
+                        <span class="stat-value" id="totalAssets">$10000</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">收益</span>
+                        <span class="stat-value" id="profit">$0 (0%)</span>
+                    </div>
+                </div>
+
+                <h2 style="margin-top: 15px;">📝 系统提示</h2>
+                <div id="messageLog" class="message-log"></div>
+            </div>
+        </div>
+    <script>
+        // 游戏状态
+        let gameState = {
+            running: false,
+            cash: 10000,
+            initialCash: 10000,
+            holdings: 0,
+            stock: null,
+            chart: null,
+            updateInterval: null,
+            tickCount: 0,
+            tradeHistory: [], // 交易历史 {type: 'buy'/'sell', price: number, tick: number}
+            lastTradePrice: null, // 最后交易价格
+            lastTradeType: null, // 最后交易类型 'buy'/'sell'
+            currentDay: 1, // 当前第几天
+            currentTime: 0, // 当前时间（分钟，从9:30开始，0-390）
+            minutesPerTick: 15, // 每个tick代表15分钟
+            ticksPerDay: 26, // 每天26个tick（390分钟 / 15分钟）
+            leverage: 1, // 当前杠杆倍数
+            entryPrice: null, // 使用杠杆时的入场价格
+            liquidationPrice: null, // 强制平仓价格
+            marginUsed: 0, // 使用的保证金
+            speed: 100, // 时间流速（百分比，100为正常速度）
+            debt: 0, // 当前欠款
+            borrowDate: null, // 首次借款日期（天数）
+            daysWithDebt: 0 // 欠款天数
+        };
+
+        // 股票类
+        class Stock {
+            constructor(symbol, name, initialPrice) {
+                this.symbol = symbol;
+                this.name = name;
+                this.price = initialPrice;
+                this.open = initialPrice;
+                this.high = initialPrice;
+                this.low = initialPrice;
+                this.close = initialPrice;
+                this.history = [{
+                    x: 1,
+                    o: initialPrice,
+                    h: initialPrice,
+                    l: initialPrice,
+                    c: initialPrice
+                }];
+                this.volatility = 0.04; // 4% 波动率
+            }
+
+            // 开始新的一天（创建新K线）
+            startNewDay() {
+                this.open = this.close;
+                this.price = this.close;
+                this.high = this.close;
+                this.low = this.close;
+
+                this.history.push({
+                    x: gameState.currentDay,
+                    o: this.open,
+                    h: this.high,
+                    l: this.low,
+                    c: this.close
+                });
+
+                // 只保留最近20根K线
+                if (this.history.length > 20) {
+                    this.history.shift();
+                }
+            }
+
+            // 更新当天价格（实时更新当前K线）
+            updateIntradayPrice() {
+                const u1 = Math.random();
+                const u2 = Math.random();
+                const gaussian = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+                let changePercent = gaussian * this.volatility * 0.3; // 减小波动，因为是日内更新
+
+                // 5% 概率发生市场事件
+                if (Math.random() < 0.05) {
+                    const eventImpact = (Math.random() - 0.5) * 0.15;
+                    changePercent += eventImpact;
+                }
+
+                this.price *= (1 + changePercent);
+                if (this.price < 1) this.price = 1 + Math.random();
+
+                // 更新当前K线的高低收
+                this.high = Math.max(this.high, this.price);
+                this.low = Math.min(this.low, this.price);
+                this.close = this.price;
+
+                // 更新历史记录中的最后一根K线
+                if (this.history.length > 0) {
+                    const lastCandle = this.history[this.history.length - 1];
+                    lastCandle.h = this.high;
+                    lastCandle.l = this.low;
+                    lastCandle.c = this.close;
+                }
+            }
+
+            getTrend() {
+                if (this.history.length < 2) return 'neutral';
+                const prev = this.history[this.history.length - 2].c;
+                const change = this.close - prev;
+                if (change > 0) return 'up';
+                if (change < 0) return 'down';
+                return 'neutral';
+            }
+
+            getChangePercent() {
+                if (this.history.length < 2) return 0;
+                const prev = this.history[this.history.length - 2].c;
+                return ((this.close - prev) / prev) * 100;
+            }
+        }
+
+        // 初始化游戏
+        function initGame() {
+            gameState.stock = new Stock('STOCK', '极速股票', Math.random() * 50 + 100);
+            initStockCard();
+            updateDateTime();
+            updateUI();
+            initChart();
+        }
+
+        // 初始化图表
+        function initChart() {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+
+            gameState.chart = new Chart(ctx, {
+                type: 'candlestick',
+                data: {
+                    datasets: [
+                        {
+                            label: gameState.stock.name,
+                            data: gameState.stock.history,
+                            borderColor: '#3b82f6',
+                            backgroundColor: '#3b82f6',
+                            barPercentage: 0.8,
+                            categoryPercentage: 0.9
+                        },
+                        {
+                            label: '买入',
+                            type: 'scatter',
+                            data: [],
+                            backgroundColor: '#10b981',
+                            borderColor: '#10b981',
+                            pointRadius: 8,
+                            pointHoverRadius: 10,
+                            pointStyle: 'triangle',
+                            rotation: 0
+                        },
+                        {
+                            label: '卖出',
+                            type: 'scatter',
+                            data: [],
+                            backgroundColor: '#ef4444',
+                            borderColor: '#ef4444',
+                            pointRadius: 8,
+                            pointHoverRadius: 10,
+                            pointStyle: 'triangle',
+                            rotation: 180
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    if (context.dataset.type === 'scatter') {
+                                        return `${context.dataset.label}: $${context.parsed.y.toFixed(2)}`;
+                                    }
+                                    const point = context.raw;
+                                    return [
+                                        `开: $${point.o.toFixed(2)}`,
+                                        `高: $${point.h.toFixed(2)}`,
+                                        `低: $${point.l.toFixed(2)}`,
+                                        `收: $${point.c.toFixed(2)}`
+                                    ];
+                                }
+                            }
+                        },
+                        annotation: {
+                            annotations: {}
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            ticks: {
+                                color: '#94a3b8',
+                                maxTicksLimit: 10
+                            },
+                            grid: { color: '#334155' }
+                        },
+                        y: {
+                            display: true,
+                            ticks: {
+                                display: false
+                            },
+                            grid: {
+                                display: false
+                            },
+                            border: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 更新图表
+        function updateChart() {
+            // 更新K线数据
+            gameState.chart.data.datasets[0].data = gameState.stock.history;
+
+            // 更新买入标记
+            const buyMarkers = gameState.tradeHistory
+                .filter(t => t.type === 'buy')
+                .map(t => ({ x: t.tick, y: t.price }));
+            gameState.chart.data.datasets[1].data = buyMarkers;
+
+            // 更新卖出标记
+            const sellMarkers = gameState.tradeHistory
+                .filter(t => t.type === 'sell')
+                .map(t => ({ x: t.tick, y: t.price }));
+            gameState.chart.data.datasets[2].data = sellMarkers;
+
+            // 更新注释（参考线和当前价格线）
+            const annotations = {};
+
+            // 当前价格线（淡色虚线）
+            annotations.currentPriceLine = {
+                type: 'line',
+                yMin: gameState.stock.price,
+                yMax: gameState.stock.price,
+                borderColor: 'rgba(148, 163, 184, 0.5)', // 淡灰色
+                borderWidth: 1,
+                borderDash: [8, 8],
+            };
+
+            // 最后交易价格参考线（橙色虚线）
+            if (gameState.lastTradePrice !== null) {
+                const tradeTypeText = gameState.lastTradeType === 'buy' ? 'B' : 'S';
+                annotations.referenceLine = {
+                    type: 'line',
+                    yMin: gameState.lastTradePrice,
+                    yMax: gameState.lastTradePrice,
+                    borderColor: '#f59e0b',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    label: {
+                        display: true,
+                        content: `${tradeTypeText}$${gameState.lastTradePrice.toFixed(0)}`,
+                        position: 'start',
+                        backgroundColor: 'rgba(245, 158, 11, 0.8)',
+                        color: '#fff',
+                        font: { size: 10 }
+                    }
+                };
+            }
+
+            // 强制平仓线（鲜红色实线）- 只在价格为正数时显示
+            if (gameState.liquidationPrice !== null && gameState.liquidationPrice > 0) {
+                annotations.liquidationLine = {
+                    type: 'line',
+                    yMin: gameState.liquidationPrice,
+                    yMax: gameState.liquidationPrice,
+                    borderColor: '#ff0000',
+                    borderWidth: 3,
+                    borderDash: [],
+                    label: {
+                        display: true,
+                        content: `强制平仓: $${gameState.liquidationPrice.toFixed(2)}`,
+                        position: 'center',
+                        backgroundColor: 'rgba(255, 0, 0, 0.9)',
+                        color: '#fff',
+                        font: { size: 11, weight: 'bold' }
+                    }
+                };
+            }
+
+            gameState.chart.options.plugins.annotation.annotations = annotations;
+
+            // 更新x轴范围以匹配可见K线，添加固定padding避免抖动
+            if (gameState.stock.history.length > 0) {
+                const minX = gameState.stock.history[0].x;
+                const maxX = gameState.stock.history[gameState.stock.history.length - 1].x;
+                const padding = 0.5; // 固定padding，避免宽度变化
+                gameState.chart.options.scales.x.min = minX - padding;
+                gameState.chart.options.scales.x.max = maxX + padding;
+            }
+
+            gameState.chart.update('none');
+        }
+
+        // 初始化股票卡片（只调用一次）
+        function initStockCard() {
+            const stock = gameState.stock;
+            const stockCard = document.getElementById('stockCard');
+            stockCard.innerHTML = `
+                <div class="stock-header">
+                    <div class="stock-symbol">${stock.symbol}</div>
+                    <div class="stock-change neutral" id="stockChange">→ 0.00%</div>
+                </div>
+                <div class="stock-price" id="stockPrice">$${stock.price.toFixed(2)}</div>
+                <div class="quick-actions">
+                    <div class="action-group">
+                        <div class="action-label">杠杆倍数: <span id="leverageValue">1</span>x</div>
+                        <input type="range" id="leverageSlider" min="1" max="20" value="1" step="1" class="leverage-slider" oninput="updateLeverage(this.value)">
+                    </div>
+                    <div class="action-group">
+                        <div class="action-label">买入</div>
+                        <div class="btn-group">
+                            <button class="btn btn-buy" id="buy-025" onclick="quickTrade('buy', 0.25)">1/4仓</button>
+                            <button class="btn btn-buy" id="buy-050" onclick="quickTrade('buy', 0.5)">半仓</button>
+                            <button class="btn btn-buy" id="buy-100" onclick="quickTrade('buy', 1)">全仓</button>
+                        </div>
+                    </div>
+                    <div class="action-group">
+                        <div class="action-label">卖出</div>
+                        <div class="btn-group">
+                            <button class="btn btn-sell" id="sell-025" onclick="quickTrade('sell', 0.25)">1/4仓</button>
+                            <button class="btn btn-sell" id="sell-050" onclick="quickTrade('sell', 0.5)">半仓</button>
+                            <button class="btn btn-sell" id="sell-100" onclick="quickTrade('sell', 1)">全仓</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 更新UI（只更新动态内容）
+        function updateUI() {
+            const stock = gameState.stock;
+            const trend = stock.getTrend();
+            const changePercent = stock.getChangePercent();
+            const trendSymbol = trend === 'up' ? '↑' : trend === 'down' ? '↓' : '→';
+
+            // 更新价格和趋势
+            document.getElementById('stockPrice').textContent = `$${stock.price.toFixed(2)}`;
+            const changeElement = document.getElementById('stockChange');
+            changeElement.textContent = `${trendSymbol} ${changePercent >= 0 ? '+' : ''}${changePercent.toFixed(2)}%`;
+            changeElement.className = `stock-change ${trend}`;
+
+            // 检查是否能买入和卖出
+            const canBuy = gameState.cash >= stock.price;
+            const canSell = gameState.holdings > 0;
+
+            // 更新按钮状态
+            ['buy-025', 'buy-050', 'buy-100'].forEach(id => {
+                document.getElementById(id).disabled = !canBuy;
+            });
+            ['sell-025', 'sell-050', 'sell-100'].forEach(id => {
+                document.getElementById(id).disabled = !canSell;
+            });
+
+            updatePortfolio();
+        }
+
+        // 更新杠杆倍数
+        function updateLeverage(value) {
+            gameState.leverage = parseInt(value);
+            document.getElementById('leverageValue').textContent = gameState.leverage;
+        }
+
+        // 计算有效杠杆倍数（基于实际持仓）
+        function getEffectiveLeverage() {
+            if (gameState.holdings === 0 || gameState.marginUsed === 0 || !gameState.entryPrice) {
+                return 1;
+            }
+            // 有效杠杆 = 持仓总价值 / 使用的保证金
+            const positionValue = gameState.holdings * gameState.entryPrice;
+            return positionValue / gameState.marginUsed;
+        }
+
+        // 更新时间流速
+        function updateSpeed(value) {
+            gameState.speed = parseInt(value);
+            document.getElementById('speedValue').textContent = gameState.speed;
+
+            // 如果游戏正在运行，重启游戏循环以应用新速度
+            if (gameState.running) {
+                clearInterval(gameState.updateInterval);
+                const baseInterval = 80; // 基础间隔（100%速度时的间隔）
+                const actualInterval = baseInterval * (100 / gameState.speed);
+
+                gameState.updateInterval = setInterval(() => {
+                    gameState.currentTime += gameState.minutesPerTick;
+
+                    if (gameState.currentTime >= 390) {
+                        gameState.currentTime = 0;
+                        gameState.currentDay++;
+                        gameState.stock.startNewDay();
+
+                        // 每日更新欠款
+                        updateDebtDaily();
+
+                        // 检查还款期限
+                        checkRepaymentDeadline();
+                    } else {
+                        gameState.stock.updateIntradayPrice();
+                    }
+
+                    if (gameState.liquidationPrice !== null && gameState.holdings > 0) {
+                        if (gameState.stock.price <= gameState.liquidationPrice) {
+                            gameState.holdings = 0;
+                            gameState.marginUsed = 0;
+                            gameState.entryPrice = null;
+                            gameState.liquidationPrice = null;
+                            updateUI();
+                            updateChart();
+                            pauseGame();
+                            showLiquidationPopup();
+                            return;
+                        }
+                    }
+
+                    updateDateTime();
+                    updateUI();
+                    updateChart();
+                }, actualInterval);
+            }
+        }
+
+        // 借款
+        function borrowMoney() {
+            const amount = parseFloat(document.getElementById('borrowInput').value);
+            if (isNaN(amount) || amount <= 0) {
+                showMessage('请输入有效的借款金额', 'error');
+                return;
+            }
+
+            // 首次借款记录日期
+            if (gameState.debt === 0) {
+                gameState.borrowDate = gameState.currentDay;
+                gameState.daysWithDebt = 0;
+            }
+
+            gameState.debt += amount;
+            gameState.cash += amount;
+
+            // 更新强制平仓价格（如果有杠杆持仓）
+            if (gameState.holdings > 0 && gameState.entryPrice && gameState.marginUsed > 0) {
+                const effectiveLeverage = getEffectiveLeverage();
+                if (effectiveLeverage > 1) {
+                    const totalCapital = gameState.cash + gameState.marginUsed;
+                    gameState.liquidationPrice = gameState.entryPrice * (1 - totalCapital / (gameState.marginUsed * effectiveLeverage));
+                }
+            }
+
+            showMessage(`借款成功：$${amount.toFixed(0)}，当前欠款：$${gameState.debt.toFixed(0)}`, 'success');
+            document.getElementById('borrowInput').value = '';
+            updateDebtUI();
+            updateUI();
+            updateChart();
+        }
+
+        // 还款
+        function repayMoney() {
+            if (gameState.debt === 0) {
+                showMessage('当前无欠款', 'info');
+                return;
+            }
+
+            const amount = parseFloat(document.getElementById('repayInput').value);
+            if (isNaN(amount) || amount <= 0) {
+                showMessage('请输入有效的还款金额', 'error');
+                return;
+            }
+
+            if (amount > gameState.cash) {
+                showMessage('现金不足，无法还款', 'error');
+                return;
+            }
+
+            const actualRepay = Math.min(amount, gameState.debt);
+            gameState.debt -= actualRepay;
+            gameState.cash -= actualRepay;
+
+            // 还清后重置借款日期
+            if (gameState.debt === 0) {
+                gameState.borrowDate = null;
+                gameState.daysWithDebt = 0;
+            }
+
+            // 更新强制平仓价格（如果有杠杆持仓）
+            if (gameState.holdings > 0 && gameState.entryPrice && gameState.marginUsed > 0) {
+                const effectiveLeverage = getEffectiveLeverage();
+                if (effectiveLeverage > 1) {
+                    const totalCapital = gameState.cash + gameState.marginUsed;
+                    gameState.liquidationPrice = gameState.entryPrice * (1 - totalCapital / (gameState.marginUsed * effectiveLeverage));
+                }
+            }
+
+            showMessage(`还款成功：$${actualRepay.toFixed(0)}，剩余欠款：$${gameState.debt.toFixed(0)}`, 'success');
+            document.getElementById('repayInput').value = '';
+            updateDebtUI();
+            updateUI();
+            updateChart();
+        }
+
+        // 自动还清所有欠款
+        function autoRepayAll() {
+            if (gameState.debt === 0) {
+                showMessage('当前无欠款', 'info');
+                return;
+            }
+
+            if (gameState.debt > gameState.cash) {
+                showMessage('现金不足，无法还清全部欠款', 'error');
+                return;
+            }
+
+            const repayAmount = gameState.debt;
+            gameState.cash -= gameState.debt;
+            gameState.debt = 0;
+            gameState.borrowDate = null;
+            gameState.daysWithDebt = 0;
+
+            // 更新强制平仓价格（如果有杠杆持仓）
+            if (gameState.holdings > 0 && gameState.entryPrice && gameState.marginUsed > 0) {
+                const effectiveLeverage = getEffectiveLeverage();
+                if (effectiveLeverage > 1) {
+                    const totalCapital = gameState.cash + gameState.marginUsed;
+                    gameState.liquidationPrice = gameState.entryPrice * (1 - totalCapital / (gameState.marginUsed * effectiveLeverage));
+                }
+            }
+
+            showMessage(`已还清全部欠款：$${repayAmount.toFixed(0)}`, 'success');
+            updateDebtUI();
+            updateUI();
+            updateChart();
+        }
+
+        // 更新欠款显示
+        function updateDebtUI() {
+            document.getElementById('currentDebt').textContent = `$${gameState.debt.toFixed(0)}`;
+
+            if (gameState.borrowDate !== null && gameState.debt > 0) {
+                const repaymentDay = gameState.borrowDate + 30;
+                const daysRemaining = repaymentDay - gameState.currentDay;
+                document.getElementById('repaymentDate').textContent = `${daysRemaining}天`;
+            } else {
+                document.getElementById('repaymentDate').textContent = '--';
+            }
+
+            // 更新还款按钮状态
+            const hasDebt = gameState.debt > 0;
+            document.getElementById('repayBtn').disabled = !hasDebt;
+            document.getElementById('autoRepayBtn').disabled = !hasDebt;
+        }
+
+        // 每日更新欠款（复利）
+        function updateDebtDaily() {
+            if (gameState.debt > 0) {
+                gameState.daysWithDebt++;
+                gameState.debt *= 1.04; // 4%日利率
+                updateDebtUI();
+                showMessage(`欠款更新：$${gameState.debt.toFixed(0)} (第${gameState.daysWithDebt}天)`, 'info');
+            }
+        }
+
+        // 检查还款期限
+        function checkRepaymentDeadline() {
+            if (gameState.debt > 0 && gameState.daysWithDebt >= 30) {
+                pauseGame();
+                showRepaymentPopup();
+            }
+        }
+
+        // 显示强制还款弹窗
+        function showRepaymentPopup() {
+            const totalAssets = gameState.cash + (gameState.holdings * gameState.stock.price);
+
+            let message = `⚠️ 30天还款期限已到！\n\n`;
+            message += `当前欠款：$${gameState.debt.toFixed(0)}\n`;
+            message += `现金：$${gameState.cash.toFixed(0)}\n`;
+            message += `持仓价值：$${(gameState.holdings * gameState.stock.price).toFixed(0)}\n`;
+            message += `总资产：$${totalAssets.toFixed(0)}\n\n`;
+
+            if (gameState.cash >= gameState.debt) {
+                // 现金足够还款
+                message += `现金足够还款，是否立即还款？`;
+                if (confirm(message)) {
+                    gameState.cash -= gameState.debt;
+                    showMessage(`已还清欠款：$${gameState.debt.toFixed(0)}`, 'success');
+                    gameState.debt = 0;
+                    gameState.borrowDate = null;
+                    gameState.daysWithDebt = 0;
+                    updateDebtUI();
+                    updateUI();
+                    startGame(); // 继续游戏
+                }
+            } else if (totalAssets >= gameState.debt) {
+                // 需要卖出股票还款
+                message += `现金不足，需要卖出股票还款。是否自动卖出股票？`;
+                if (confirm(message)) {
+                    sellStocksToRepay();
+                    startGame(); // 继续游戏
+                }
+            } else {
+                // 破产
+                message += `总资产不足以还款，游戏结束！`;
+                alert(message);
+                endGame('bankruptcy');
+            }
+        }
+
+        // 显示强制平仓破产弹窗
+        function showLiquidationPopup() {
+            let message = `💥 强制平仓！\n\n`;
+            message += `股价触及强制平仓线！\n`;
+            message += `持仓已被强制清算，保证金全部损失！\n\n`;
+            message += `游戏结束，请点击重置按钮重新开始。`;
+
+            alert(message);
+
+            // 禁用控制按钮（除了重置按钮）
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = true;
+
+            // 禁用所有交易按钮
+            ['buy-025', 'buy-050', 'buy-100', 'sell-025', 'sell-050', 'sell-100'].forEach(id => {
+                document.getElementById(id).disabled = true;
+            });
+
+            // 禁用借贷按钮
+            document.getElementById('repayBtn').disabled = true;
+            document.getElementById('autoRepayBtn').disabled = true;
+
+            endGame('liquidation');
+        }
+
+        // 卖出股票还款
+        function sellStocksToRepay() {
+            const neededCash = gameState.debt - gameState.cash;
+
+            // 计算需要卖出的最小股票数量
+            let stocksToSell;
+
+            if (gameState.leverage > 1 && gameState.entryPrice) {
+                // 有杠杆时，需要计算实际收益
+                // 实际收益 = 返还保证金 + 持仓盈亏
+                // 返还保证金 = (卖出股数 / 总持仓) * 总保证金
+                // 持仓盈亏 = 卖出股数 * (当前价 - 入场价)
+                // 实际收益 = (卖出股数 / 总持仓) * 总保证金 + 卖出股数 * (当前价 - 入场价)
+
+                const marginPerStock = gameState.marginUsed / gameState.holdings;
+                const profitPerStock = gameState.stock.price - gameState.entryPrice;
+                const revenuePerStock = marginPerStock + profitPerStock;
+
+                stocksToSell = Math.ceil(neededCash / revenuePerStock);
+            } else {
+                // 无杠杆时，直接按股价计算
+                stocksToSell = Math.ceil(neededCash / gameState.stock.price);
+            }
+
+            // 检查持仓是否足够
+            if (stocksToSell > gameState.holdings) {
+                showMessage('持仓不足以还款，游戏结束', 'error');
+                endGame('bankruptcy');
+                return;
+            }
+
+            // 卖出股票并计算实际收益
+            let actualRevenue;
+
+            if (gameState.leverage > 1 && gameState.entryPrice) {
+                const profitFromPosition = stocksToSell * (gameState.stock.price - gameState.entryPrice);
+                const marginReturned = (stocksToSell / gameState.holdings) * gameState.marginUsed;
+                actualRevenue = marginReturned + profitFromPosition;
+
+                gameState.cash += actualRevenue;
+                gameState.marginUsed -= marginReturned;
+            } else {
+                actualRevenue = stocksToSell * gameState.stock.price;
+                gameState.cash += actualRevenue;
+            }
+
+            gameState.holdings -= stocksToSell;
+
+            // 卖出后清除或重新计算杠杆相关数据
+            if (gameState.holdings === 0) {
+                gameState.entryPrice = null;
+                gameState.liquidationPrice = null;
+                gameState.marginUsed = 0;
+            } else if (gameState.marginUsed > 0) {
+                const effectiveLeverage = getEffectiveLeverage();
+                if (effectiveLeverage > 1) {
+                    const totalCapital = gameState.cash + gameState.marginUsed;
+                    gameState.liquidationPrice = gameState.entryPrice * (1 - totalCapital / (gameState.marginUsed * effectiveLeverage));
+                }
+            }
+
+            showMessage(`卖出 ${stocksToSell} 股用于还款，获得 $${actualRevenue.toFixed(0)}`, 'info');
+
+            // 还款（确保不会让现金变负）
+            const repayAmount = Math.min(gameState.debt, gameState.cash);
+            gameState.cash -= repayAmount;
+            gameState.debt -= repayAmount;
+
+            if (gameState.debt === 0) {
+                showMessage(`已还清欠款：$${repayAmount.toFixed(0)}`, 'success');
+                gameState.borrowDate = null;
+                gameState.daysWithDebt = 0;
+            } else {
+                showMessage(`已还款：$${repayAmount.toFixed(0)}，剩余欠款：$${gameState.debt.toFixed(0)}`, 'info');
+            }
+
+            updateDebtUI();
+            updateUI();
+            updateChart();
+        }
+
+        // 更新投资组合
+        function updatePortfolio() {
+            // 计算持仓价值：对于杠杆持仓，只计算权益（保证金+盈亏），而非全部持仓市值
+            let holdingsValue;
+            if (gameState.leverage > 1 && gameState.holdings > 0 && gameState.entryPrice) {
+                // 杠杆持仓：权益 = 保证金 + 持仓盈亏
+                const profitFromPosition = gameState.holdings * (gameState.stock.price - gameState.entryPrice);
+                holdingsValue = gameState.marginUsed + profitFromPosition;
+            } else {
+                // 无杠杆持仓：直接计算市值
+                holdingsValue = gameState.holdings * gameState.stock.price;
+            }
+
+            const cashPlusStock = gameState.cash + holdingsValue; // 现金+股票
+            const totalValue = cashPlusStock - gameState.debt; // 净资产（减去欠款）
+            const profit = totalValue - gameState.initialCash;
+            const profitPercent = (profit / gameState.initialCash) * 100;
+
+            document.getElementById('cash').textContent = `$${gameState.cash.toFixed(0)}`;
+            document.getElementById('cashDisplay').textContent = gameState.cash.toFixed(0);
+            document.getElementById('holdings').textContent = `${gameState.holdings} 股`;
+            document.getElementById('holdingsValue').textContent = `$${holdingsValue.toFixed(0)}`;
+            document.getElementById('totalAssets').textContent = `$${totalValue.toFixed(0)}`;
+            document.getElementById('totalValue').textContent = cashPlusStock.toFixed(0); // 显示现金+股票
+            // document.getElementById('debtDisplay').textContent = gameState.debt.toFixed(0); // debtDisplay removed in mobile version
+
+            const profitElement = document.getElementById('profit');
+            profitElement.textContent = `$${profit.toFixed(0)} (${profitPercent >= 0 ? '+' : ''}${profitPercent.toFixed(1)}%)`;
+            profitElement.className = 'stat-value ' + (profit >= 0 ? 'positive' : 'negative');
+
+            const profitDisplay = document.getElementById('profitDisplay');
+            profitDisplay.textContent = `${profitPercent >= 0 ? '+' : ''}${profitPercent.toFixed(1)}%`;
+            profitDisplay.className = 'info-value ' + (profit >= 0 ? 'positive' : 'negative');
+
+            // 更新持仓收益
+            const positionProfitDisplay = document.getElementById('positionProfitDisplay');
+            if (gameState.holdings > 0 && gameState.entryPrice) {
+                const positionProfit = ((gameState.stock.price - gameState.entryPrice) / gameState.entryPrice) * 100;
+                positionProfitDisplay.textContent = `${positionProfit >= 0 ? '+' : ''}${positionProfit.toFixed(2)}%`;
+                positionProfitDisplay.className = 'info-value ' + (positionProfit >= 0 ? 'positive' : 'negative');
+            } else {
+                positionProfitDisplay.textContent = '--';
+                positionProfitDisplay.className = 'info-value';
+            }
+
+            checkGameEnd();
+        }
+
+        // 快捷交易
+        function quickTrade(type, ratio) {
+            if (!gameState.running) {
+                showMessage('请先开始游戏', 'error');
+                return;
+            }
+
+            const stock = gameState.stock;
+
+            if (type === 'buy') {
+                const amount = gameState.cash * ratio;
+                const baseQuantity = Math.floor(amount / stock.price);
+
+                if (baseQuantity <= 0) {
+                    showMessage('现金不足', 'error');
+                    return;
+                }
+
+                // 使用杠杆：实际持仓 = 基础数量 * 杠杆倍数
+                const actualQuantity = baseQuantity * gameState.leverage;
+                const margin = baseQuantity * stock.price; // 保证金（实际支付）
+
+                // 如果已有持仓，计算加权平均入场价
+                if (gameState.holdings > 0 && gameState.entryPrice !== null) {
+                    const oldValue = gameState.holdings * gameState.entryPrice;
+                    const newValue = actualQuantity * stock.price;
+                    gameState.entryPrice = (oldValue + newValue) / (gameState.holdings + actualQuantity);
+                    gameState.marginUsed += margin;
+                } else {
+                    gameState.entryPrice = stock.price;
+                    gameState.marginUsed = margin;
+                }
+
+                gameState.cash -= margin;
+                gameState.holdings += actualQuantity;
+
+                // 计算强制平仓价格
+                // 使用有效杠杆（综合所有持仓的杠杆）而不是当前杠杆设置
+                // 公式：liquidationPrice = entryPrice × (1 - totalCapital / (margin × effectiveLeverage))
+                // 其中 totalCapital = cash + marginUsed（所有资金）
+                const effectiveLeverage = getEffectiveLeverage();
+                if (effectiveLeverage > 1) {
+                    const totalCapital = gameState.cash + gameState.marginUsed;
+                    gameState.liquidationPrice = gameState.entryPrice * (1 - totalCapital / (gameState.marginUsed * effectiveLeverage));
+                    showMessage(`买入 ${actualQuantity} 股 (${gameState.leverage}x杠杆)，保证金 $${margin.toFixed(0)}，有效杠杆 ${effectiveLeverage.toFixed(2)}x，强制平仓价: $${gameState.liquidationPrice.toFixed(2)}`, 'success');
+                } else {
+                    gameState.liquidationPrice = null;
+                    showMessage(`买入 ${actualQuantity} 股，花费 $${margin.toFixed(0)}`, 'success');
+                }
+
+                // 记录交易
+                gameState.tradeHistory.push({
+                    type: 'buy',
+                    price: stock.price,
+                    tick: gameState.currentDay
+                });
+                gameState.lastTradePrice = stock.price;
+                gameState.lastTradeType = 'buy';
+            } else {
+                const quantity = Math.floor(gameState.holdings * ratio);
+
+                if (quantity <= 0) {
+                    showMessage('持仓不足', 'error');
+                    return;
+                }
+
+                // 卖出时的收益计算
+                const revenue = quantity * stock.price;
+
+                // 如果有杠杆，需要计算实际收益
+                if (gameState.leverage > 1 && gameState.entryPrice) {
+                    // 杠杆收益 = 持仓数量 * (卖出价 - 买入价)
+                    const profitFromPosition = quantity * (stock.price - gameState.entryPrice);
+                    // 返还的保证金比例
+                    const marginReturned = (quantity / gameState.holdings) * gameState.marginUsed;
+                    // 实际到账 = 保证金 + 盈亏
+                    const actualRevenue = marginReturned + profitFromPosition;
+
+                    gameState.cash += actualRevenue;
+                    gameState.marginUsed -= marginReturned;
+
+                    showMessage(`卖出 ${quantity} 股，获得 $${actualRevenue.toFixed(0)} (盈亏: $${profitFromPosition.toFixed(0)})`, profitFromPosition >= 0 ? 'success' : 'error');
+                } else {
+                    // 无杠杆，正常卖出
+                    gameState.cash += revenue;
+                    showMessage(`卖出 ${quantity} 股，获得 $${revenue.toFixed(0)}`, 'success');
+                }
+
+                gameState.holdings -= quantity;
+
+                // 卖出后清除或重新计算杠杆相关数据
+                if (gameState.holdings === 0) {
+                    gameState.entryPrice = null;
+                    gameState.liquidationPrice = null;
+                    gameState.marginUsed = 0;
+                } else if (gameState.marginUsed > 0) {
+                    // 部分卖出后重新计算强制平仓价，使用有效杠杆
+                    const effectiveLeverage = getEffectiveLeverage();
+                    if (effectiveLeverage > 1) {
+                        const totalCapital = gameState.cash + gameState.marginUsed;
+                        gameState.liquidationPrice = gameState.entryPrice * (1 - totalCapital / (gameState.marginUsed * effectiveLeverage));
+                    } else {
+                        gameState.liquidationPrice = null;
+                    }
+                }
+
+                // 记录交易
+                gameState.tradeHistory.push({
+                    type: 'sell',
+                    price: stock.price,
+                    tick: gameState.currentDay
+                });
+                gameState.lastTradePrice = stock.price;
+                gameState.lastTradeType = 'sell';
+            }
+
+            updateUI();
+            updateChart();
+        }
+
+        // 显示消息
+        function showMessage(text, type) {
+            const messageLog = document.getElementById('messageLog');
+            const messageItem = document.createElement('div');
+            messageItem.className = `message-item ${type}`;
+
+            // 添加时间戳
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            messageItem.textContent = `[${timeStr}] ${text}`;
+
+            messageLog.appendChild(messageItem);
+
+            // 自动滚动到底部
+            messageLog.scrollTop = messageLog.scrollHeight;
+
+            // 限制消息数量，保留最近20条
+            while (messageLog.children.length > 20) {
+                messageLog.removeChild(messageLog.firstChild);
+            }
+        }
+
+        // 格式化时间显示（分钟转为HH:MM格式）
+        function formatTime(minutes) {
+            const totalMinutes = 570 + minutes; // 9:30 AM = 570 minutes from midnight
+            const hours = Math.floor(totalMinutes / 60);
+            const mins = totalMinutes % 60;
+            return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}`;
+        }
+
+        // 更新日期和时间显示
+        function updateDateTime() {
+            // dayDisplay and timeDisplay elements removed in mobile version
+            // document.getElementById('dayDisplay').textContent = gameState.currentDay;
+            // document.getElementById('timeDisplay').textContent = formatTime(gameState.currentTime);
+        }
+
+        // 开始游戏
+        function startGame() {
+            if (gameState.running) return;
+
+            gameState.running = true;
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('pauseBtn').style.display = 'inline-block';
+            // document.getElementById('gameStatus').textContent = '运行中';
+
+            gameState.updateInterval = setInterval(() => {
+                gameState.tickCount++;
+
+                // 更新时间
+                gameState.currentTime += gameState.minutesPerTick;
+
+                // 检查是否需要开始新的一天
+                if (gameState.currentTime >= 390) { // 交易日结束（4:00 PM）
+                    gameState.currentTime = 0; // 重置为9:30 AM
+                    gameState.currentDay++;
+                    gameState.stock.startNewDay(); // 创建新K线
+
+                    // 每日更新欠款
+                    updateDebtDaily();
+
+                    // 检查还款期限
+                    checkRepaymentDeadline();
+                } else {
+                    gameState.stock.updateIntradayPrice(); // 更新当前K线
+                }
+
+                // 检查是否触发强制平仓
+                if (gameState.liquidationPrice !== null && gameState.holdings > 0) {
+                    if (gameState.stock.price <= gameState.liquidationPrice) {
+                        // 强制平仓：持仓归零，保证金全部损失
+                        gameState.holdings = 0;
+                        gameState.marginUsed = 0; // 保证金损失
+                        gameState.entryPrice = null;
+                        gameState.liquidationPrice = null;
+                        updateUI();
+                        updateChart();
+                        pauseGame();
+                        showLiquidationPopup();
+                        return;
+                    }
+                }
+
+                updateDateTime();
+                updateUI();
+                updateChart();
+            }, 80 * (100 / gameState.speed)); // 根据流速调整更新间隔
+
+            showMessage('游戏开始！', 'info');
+        }
+
+        // 暂停游戏
+        function pauseGame() {
+            if (!gameState.running) return;
+
+            gameState.running = false;
+            clearInterval(gameState.updateInterval);
+            document.getElementById('startBtn').style.display = 'inline-block';
+            document.getElementById('pauseBtn').style.display = 'none';
+            // document.getElementById('gameStatus').textContent = '已暂停';
+
+            showMessage('游戏已暂停', 'info');
+        }
+
+        // 检查游戏结束
+        function checkGameEnd() {
+            // 只保留强制平仓失败条件，移除成功条件
+            // 玩家可以无限制地继续游戏，直到被强制平仓
+        }
+
+        // 游戏结束
+        function endGame(result, ratio) {
+            pauseGame();
+
+            let totalValue, profit, profitPercent;
+
+            if (result === 'liquidation') {
+                // 强制平仓时，持仓价值归零（被强制清算）
+                totalValue = gameState.cash - gameState.debt; // 只剩下现金，持仓全部损失，减去欠款
+                profit = totalValue - gameState.initialCash;
+                profitPercent = (profit / gameState.initialCash) * 100;
+            } else if (result === 'bankruptcy') {
+                // 破产时，总资产不足以还款
+                totalValue = gameState.cash + (gameState.holdings * gameState.stock.price) - gameState.debt;
+                profit = totalValue - gameState.initialCash;
+                profitPercent = (profit / gameState.initialCash) * 100;
+            } else {
+                // 正常结束时，计算总资产
+                totalValue = gameState.cash + (gameState.holdings * gameState.stock.price) - gameState.debt;
+                profit = totalValue - gameState.initialCash;
+                profitPercent = (profit / gameState.initialCash) * 100;
+            }
+
+            let message = '';
+
+            if (result === 'win') {
+                message = '🎉 恭喜！游戏胜利！\n\n';
+                message += `你成功将资产翻了10倍！\n`;
+                message += `初始资金: $${gameState.initialCash.toFixed(0)}\n`;
+                message += `最终资产: $${totalValue.toFixed(0)}\n`;
+                message += `收益率: +${profitPercent.toFixed(1)}%\n\n`;
+                message += `你是真正的交易大师！`;
+                // document.getElementById('gameStatus').textContent = '胜利！';
+            } else if (result === 'liquidation') {
+                message = '💥 破产！强制平仓！\n\n';
+                message += `股价触及强制平仓线！\n`;
+                message += `入场价格: $${gameState.entryPrice.toFixed(2)}\n`;
+                message += `平仓价格: $${gameState.liquidationPrice.toFixed(2)}\n`;
+                message += `当前价格: $${gameState.stock.price.toFixed(2)}\n`;
+                message += `杠杆倍数: ${gameState.leverage}x\n\n`;
+                message += `初始资金: $${gameState.initialCash.toFixed(0)}\n`;
+                message += `最终资产: $${totalValue.toFixed(0)}\n`;
+                message += `亏损: $${Math.abs(profit).toFixed(0)} (${profitPercent.toFixed(1)}%)\n\n`;
+                message += `杠杆有风险，投资需谨慎！`;
+                // document.getElementById('gameStatus').textContent = '破产';
+            } else if (result === 'bankruptcy') {
+                message = '💥 破产！无法还款！\n\n';
+                message += `欠款到期，总资产不足以还款！\n`;
+                message += `当前欠款: $${gameState.debt.toFixed(0)}\n`;
+                message += `现金: $${gameState.cash.toFixed(0)}\n`;
+                message += `持仓价值: $${(gameState.holdings * gameState.stock.price).toFixed(0)}\n`;
+                message += `总资产: $${(gameState.cash + gameState.holdings * gameState.stock.price).toFixed(0)}\n\n`;
+                message += `初始资金: $${gameState.initialCash.toFixed(0)}\n`;
+                message += `最终资产: $${totalValue.toFixed(0)}\n`;
+                message += `亏损: $${Math.abs(profit).toFixed(0)} (${profitPercent.toFixed(1)}%)\n\n`;
+                message += `借贷有风险，投资需谨慎！`;
+                // document.getElementById('gameStatus').textContent = '破产';
+            }
+
+            alert(message);
+        }
+
+        // 重新开始游戏
+        function resetGame() {
+            if (gameState.running) {
+                if (!confirm('游戏正在运行中，确定要重新开始吗？')) return;
+                pauseGame();
+            }
+
+            gameState.cash = 10000;
+            gameState.holdings = 0;
+            gameState.tickCount = 0;
+            gameState.tradeHistory = [];
+            gameState.lastTradePrice = null;
+            gameState.lastTradeType = null;
+            gameState.currentDay = 1;
+            gameState.currentTime = 0;
+            gameState.leverage = 1;
+            gameState.entryPrice = null;
+            gameState.liquidationPrice = null;
+            gameState.marginUsed = 0;
+            gameState.debt = 0;
+            gameState.borrowDate = null;
+            gameState.daysWithDebt = 0;
+
+            // 更新杠杆滑块UI
+            document.getElementById('leverageSlider').value = 1;
+            document.getElementById('leverageValue').textContent = 1;
+
+            // 清空借贷输入框
+            document.getElementById('borrowInput').value = '';
+            document.getElementById('repayInput').value = '';
+
+            // 重新启用控制按钮
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = false;
+
+            // 还款按钮会在updateDebtUI()中根据状态更新
+            // 买卖按钮会在updateUI()中根据状态更新
+
+            const initialPrice = Math.random() * 50 + 100;
+            gameState.stock.price = initialPrice;
+            gameState.stock.open = initialPrice;
+            gameState.stock.high = initialPrice;
+            gameState.stock.low = initialPrice;
+            gameState.stock.close = initialPrice;
+            gameState.stock.history = [{
+                x: 1,
+                o: initialPrice,
+                h: initialPrice,
+                l: initialPrice,
+                c: initialPrice
+            }];
+
+            // document.getElementById('gameStatus').textContent = '未开始';
+            document.getElementById('messageLog').innerHTML = '';
+            initStockCard();
+            updateDateTime();
+            updateDebtUI();
+            updateUI();
+            updateChart();
+            showMessage('游戏已重置', 'info');
+        }
+
+        // 页面加载时初始化
+        window.onload = initGame;
+    </script>
+</body>
+</html>
